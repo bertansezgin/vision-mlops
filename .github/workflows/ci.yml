@@ -1,0 +1,78 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # GitHub release that holds the served model and the gate set (see README, "Releasing a model")
+  MODEL_RELEASE: model-v1
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -q
+
+  eval-gate:
+    # Fails the build if the served model scores below the recorded baseline on the gate set.
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Download model and gate set
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p artifacts data
+          gh release download "$MODEL_RELEASE" -p served.onnx -p gate-set.tar.gz -D artifacts
+          tar -xzf artifacts/gate-set.tar.gz -C data
+      - run: uv run python -m vision_mlops.gate artifacts/served.onnx --require-same-model
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: vision-mlops:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Download model and one test image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p artifacts
+          gh release download "$MODEL_RELEASE" -p served.onnx -p gate-set.tar.gz -D artifacts
+          tar -xzf artifacts/gate-set.tar.gz -C artifacts
+      - name: Smoke test the container
+        run: |
+          docker run -d --name api -p 8000:8000 -e API_KEYS=ci-key -e MODEL_PATH=/models/served.onnx \
+            -v "$PWD/artifacts/served.onnx:/models/served.onnx:ro" vision-mlops:ci
+          for i in $(seq 30); do curl -sf localhost:8000/health && break; sleep 2; done
+          img=$(ls artifacts/gate/images/*.jpg | head -1)
+          test "$(curl -s -o /dev/null -w '%{http_code}' -F "file=@$img" localhost:8000/v1/detect)" = 401
+          curl -sf -H "X-API-Key: ci-key" -F "file=@$img" localhost:8000/v1/detect | python3 -c \
+            "import json,sys; d=json.load(sys.stdin); print(len(d['detections']), 'persons'); assert d['detections']"
+          curl -sf localhost:8000/metrics | grep -q vision_stage_duration_seconds_count
+      - if: failure()
+        run: docker logs api
