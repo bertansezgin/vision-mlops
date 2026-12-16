@@ -12,3 +12,4 @@ artifacts/
 !tests/**/*.onnx
 .env
 .DS_Store
+results/tracks/

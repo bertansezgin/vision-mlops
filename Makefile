@@ -4,9 +4,9 @@ COMPOSE := docker compose
 SERVED   = $$(python3 -c "import json;print(json.load(open('metrics/gate_baseline.json'))['model'])")
 export MLFLOW_TRACKING_URI ?= http://localhost:5050
 
-.PHONY: all setup mlflow data train export benchmark serve smoke gate gate-assets test lint down
+.PHONY: all setup mlflow data train select export benchmark serve smoke gate gate-assets test lint down
 
-all: setup mlflow data train export benchmark serve smoke
+all: setup mlflow data train select export benchmark serve smoke
 
 setup:
 	uv sync --extra train
@@ -26,6 +26,10 @@ data:
 
 train:
 	$(UV) python -m vision_mlops.train
+
+# picks the run to ship on the validation sequence; writes artifacts/last_run.json
+select:
+	$(UV) python -m vision_mlops.select_model
 
 export:
 	$(UV) python -m vision_mlops.export

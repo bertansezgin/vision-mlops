@@ -126,9 +126,9 @@ def measure_tracking(path: Path, cfg: dict, name: str) -> dict:
 
 
 def register(cfg: dict, served: str, path: Path, results: dict, tracking: dict) -> dict:
-    import mlflow
     import onnx
 
+    import mlflow
     from vision_mlops import mlflow_utils
 
     mlflow_utils.setup(cfg)
@@ -202,10 +202,10 @@ def markdown(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def update_readme(table: str) -> None:
+def update_readme(table: str, marker: str = "BENCHMARK") -> None:
     readme = ROOT / "README.md"
     text = readme.read_text()
-    start, end = "<!-- BENCHMARK:START -->", "<!-- BENCHMARK:END -->"
+    start, end = f"<!-- {marker}:START -->", f"<!-- {marker}:END -->"
     if start in text and end in text:
         head, rest = text.split(start, 1)
         _, tail = rest.split(end, 1)
