@@ -17,6 +17,7 @@ mlflow:
 	@mkdir -p mlflow
 	@curl -sf localhost:5050/health >/dev/null || (nohup $(UV) mlflow server --host 127.0.0.1 --port 5050 \
 		--backend-store-uri sqlite:///mlflow/mlflow.db --artifacts-destination mlflow/artifacts \
+		--allowed-hosts localhost:5050,127.0.0.1:5050,host.docker.internal:5050 \
 		> mlflow/server.log 2>&1 &)
 	@for i in $$(seq 60); do curl -sf localhost:5050/health >/dev/null && exit 0; sleep 1; done; \
 		echo "mlflow did not start, see mlflow/server.log"; exit 1

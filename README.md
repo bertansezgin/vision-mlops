@@ -186,6 +186,12 @@ Behaviour:
 - `auth_failures_total`;
 - `vision_model_info`, the version that is loaded.
 
+Example query, p95 inference latency over the last 5 minutes:
+
+```
+histogram_quantile(0.95, sum(rate(vision_stage_duration_seconds_bucket{stage="inference"}[5m])) by (le))
+```
+
 **CI/CD** (`.github/workflows/ci.yml`):
 
 1. **`test`:** ruff and pytest. The tests use a tiny generated ONNX model, so CI needs no weights and no GPU.
