@@ -61,7 +61,9 @@ def test_track_video(client, tmp_path):
     assert r.status_code == 200
     body = r.json()
     assert body["frames"] == 10
-    assert body["unique_tracks"] == 2  # the fixed model sees the same two persons every frame
+    # the fixed model sees the same two persons every frame; only A (0.9) clears
+    # ByteTrack's track activation threshold (0.7), B (0.6) never starts a track
+    assert body["unique_tracks"] == 1
 
 
 def test_metrics_record_latency_and_auth_failures(client):
