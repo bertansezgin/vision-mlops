@@ -7,42 +7,46 @@
     "pretrained_fp32": {
       "map50": 0.8986,
       "map50_95": 0.5477,
-      "inference_p50_ms": 41.79,
-      "inference_p95_ms": 52.22,
-      "end_to_end_p50_ms": 44.96,
-      "end_to_end_p95_ms": 55.63,
       "size_mb": 10.74,
-      "frames": 525
+      "inference_p50_ms": 33.37,
+      "inference_p95_ms": 47.53,
+      "end_to_end_p50_ms": 35.86,
+      "end_to_end_p95_ms": 51.03,
+      "frames": 525,
+      "rounds": 3
     },
     "fp32": {
       "map50": 0.8845,
       "map50_95": 0.556,
-      "inference_p50_ms": 42.27,
-      "inference_p95_ms": 66.18,
-      "end_to_end_p50_ms": 45.52,
-      "end_to_end_p95_ms": 69.44,
       "size_mb": 10.66,
-      "frames": 525
+      "inference_p50_ms": 36.96,
+      "inference_p95_ms": 67.42,
+      "end_to_end_p50_ms": 39.92,
+      "end_to_end_p95_ms": 72.3,
+      "frames": 525,
+      "rounds": 3
     },
     "fp16": {
       "map50": 0.8841,
       "map50_95": 0.5559,
-      "inference_p50_ms": 41.85,
-      "inference_p95_ms": 52.57,
-      "end_to_end_p50_ms": 45.25,
-      "end_to_end_p95_ms": 55.91,
       "size_mb": 5.39,
-      "frames": 525
+      "inference_p50_ms": 42.91,
+      "inference_p95_ms": 143.49,
+      "end_to_end_p50_ms": 46.25,
+      "end_to_end_p95_ms": 150.95,
+      "frames": 525,
+      "rounds": 3
     },
     "int8": {
       "map50": 0.8843,
       "map50_95": 0.5505,
-      "inference_p50_ms": 23.52,
-      "inference_p95_ms": 32.01,
-      "end_to_end_p50_ms": 26.88,
-      "end_to_end_p95_ms": 35.68,
-      "size_mb": 3.25,
-      "frames": 525
+      "size_mb": 3.26,
+      "inference_p50_ms": 22.33,
+      "inference_p95_ms": 67.79,
+      "end_to_end_p50_ms": 25.5,
+      "end_to_end_p95_ms": 76.32,
+      "frames": 525,
+      "rounds": 3
     }
   },
   "tracking": {
@@ -52,7 +56,7 @@
       "hota": 0.3862,
       "id_switches": 59,
       "frames": 525,
-      "pipeline_fps": 17.2
+      "pipeline_fps": 25.7
     },
     "int8": {
       "mota": 0.4951,
@@ -60,13 +64,13 @@
       "hota": 0.3671,
       "id_switches": 72,
       "frames": 525,
-      "pipeline_fps": 28.8
+      "pipeline_fps": 44.7
     }
   },
   "served": "int8",
   "registry": {
     "model_name": "person-detector",
-    "version": "1",
+    "version": "2",
     "alias": "champion",
     "run_id": "0282c9b890954a15bd83d37d9b2666fd"
   }

@@ -10,7 +10,7 @@ permissions:
 
 env:
   # GitHub release that holds the served model and the gate set (see README, "Releasing a model")
-  MODEL_RELEASE: model-v1
+  MODEL_RELEASE: model-v2
 
 jobs:
   test:
