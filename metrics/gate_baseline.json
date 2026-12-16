@@ -1,0 +1,7 @@
+{
+  "model": "fp16.onnx",
+  "sha256": "dc85e45a6700c8e9c646ffc1bc2af54b556d5ef7179e8f2097247529b7fd9047",
+  "map50": 0.8899,
+  "map50_95": -1.0,
+  "tolerance": 0.01
+}

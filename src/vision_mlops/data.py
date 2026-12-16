@@ -183,11 +183,16 @@ def prepare(cfg: dict) -> None:
     (yolo / "data.yaml").write_text(
         f"path: {yolo}\ntrain: images/train\nval: images/val\nnames:\n  0: person\n"
     )
-    for name, stride, copy in (("test", 1, False), ("gate", d["gate_stride"], True)):
+    eval_sets = (
+        ("val_eval", d["val_seqs"], d["val_stride"], False),  # model selection
+        ("test", d["test_seqs"], 1, False),  # reported numbers
+        ("gate", d["test_seqs"], d["gate_stride"], True),  # CI gate, shipped in a release
+    )
+    for name, seqs, stride, copy in eval_sets:
         out = resolve(f"data/{name}")
         if out.exists():
             shutil.rmtree(out)
-        coco = build_eval_set(train_dir, d["test_seqs"], stride, out, d["min_visibility"], copy)
+        coco = build_eval_set(train_dir, seqs, stride, out, d["min_visibility"], copy)
         counted = sum(1 for a in coco["annotations"] if not a["iscrowd"])
         print(f"{name}: {len(coco['images'])} frames, {counted} person boxes")
     print(f"train: {n_train} frames, val: {n_val} frames")

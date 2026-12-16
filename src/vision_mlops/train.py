@@ -7,6 +7,8 @@ import argparse
 import json
 from pathlib import Path
 
+import yaml
+
 from vision_mlops import mlflow_utils
 from vision_mlops.config import load_config, resolve
 
@@ -21,7 +23,8 @@ def train(cfg: dict, epochs: int | None = None) -> dict:
     epochs = epochs or t["epochs"]
     data_yaml = resolve(d["yolo_dir"]) / "data.yaml"
 
-    with mlflow.start_run(run_name=f"yolo11n-mot16-{epochs}ep") as run:
+    name = f"yolo11n-{t['optimizer']}-lr{t['lr0']}-freeze{t['freeze']}-{epochs}ep"
+    with mlflow.start_run(run_name=name) as run:
         mlflow.set_tags({"git_commit": mlflow_utils.git_commit(), "dataset": "MOT16"})
         mlflow.log_params({**{f"train.{k}": v for k, v in t.items()}, "train.epochs": epochs})
         mlflow.log_params({f"data.{k}": str(v) for k, v in d.items() if k != "url"})
@@ -47,6 +50,9 @@ def train(cfg: dict, epochs: int | None = None) -> dict:
             seed=t["seed"],
             workers=t["workers"],
             deterministic=True,
+            optimizer=t["optimizer"],
+            lr0=t["lr0"],
+            freeze=t["freeze"] or None,
             project=str(resolve("runs")),
             name=run.info.run_id,
             exist_ok=True,
@@ -70,8 +76,13 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--config")
     ap.add_argument("--epochs", type=int, help="override for quick runs")
+    ap.add_argument("--set", nargs="*", default=[], help="train.KEY=VALUE overrides")
     args = ap.parse_args()
-    train(load_config(args.config), args.epochs)
+    cfg = load_config(args.config)
+    for item in args.set:
+        key, value = item.split("=", 1)
+        cfg["train"][key] = yaml.safe_load(value)
+    train(cfg, args.epochs)
 
 
 if __name__ == "__main__":

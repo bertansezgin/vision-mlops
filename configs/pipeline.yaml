@@ -19,6 +19,9 @@ train:
   device: mps                 # mps | cpu | 0 (cuda)
   seed: 0
   workers: 4
+  optimizer: auto             # Ultralytics default; experiments override with --set
+  lr0: 0.01
+  freeze: 0                   # number of leading layers kept frozen
 
 mlflow:
   tracking_uri: http://localhost:5050   # overridden by MLFLOW_TRACKING_URI

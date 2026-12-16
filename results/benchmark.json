@@ -1,0 +1,67 @@
+{
+  "test_sequence": "MOT16-09",
+  "hardware": "Apple M3, Darwin arm64",
+  "onnxruntime": "1.32.0",
+  "threads": 4,
+  "detection": {
+    "pretrained_fp32": {
+      "map50": 0.8986,
+      "map50_95": -1.0,
+      "inference_p50_ms": 44.6,
+      "inference_p95_ms": 62.86,
+      "end_to_end_p50_ms": 48.19,
+      "end_to_end_p95_ms": 66.28,
+      "size_mb": 10.74,
+      "frames": 525
+    },
+    "fp32": {
+      "map50": 0.8845,
+      "map50_95": -1.0,
+      "inference_p50_ms": 42.59,
+      "inference_p95_ms": 55.4,
+      "end_to_end_p50_ms": 45.88,
+      "end_to_end_p95_ms": 58.79,
+      "size_mb": 10.66,
+      "frames": 525
+    },
+    "fp16": {
+      "map50": 0.8841,
+      "map50_95": -1.0,
+      "inference_p50_ms": 40.18,
+      "inference_p95_ms": 44.32,
+      "end_to_end_p50_ms": 43.43,
+      "end_to_end_p95_ms": 48.16,
+      "size_mb": 5.39,
+      "frames": 525
+    },
+    "int8": {
+      "map50": 0.0,
+      "map50_95": 0.0,
+      "inference_p50_ms": 20.04,
+      "inference_p95_ms": 24.07,
+      "end_to_end_p50_ms": 22.85,
+      "end_to_end_p95_ms": 28.33,
+      "size_mb": 3.19,
+      "frames": 525
+    }
+  },
+  "tracking": {
+    "pretrained_fp32": {
+      "mota": 0.5022,
+      "idf1": 0.4773,
+      "hota": 0.3862,
+      "id_switches": 59,
+      "frames": 525,
+      "pipeline_fps": 17.2
+    },
+    "fp16": {
+      "mota": 0.5047,
+      "idf1": 0.4852,
+      "hota": 0.3918,
+      "id_switches": 66,
+      "frames": 525,
+      "pipeline_fps": 19.0
+    }
+  },
+  "served": "fp16"
+}
