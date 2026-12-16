@@ -19,24 +19,25 @@ Held-out sequence MOT16-09 (525 frames), Apple M3, Darwin arm64, ONNX Runtime 1.
 
 | Model | mAP50 | mAP50-95 | Inference p50 / p95 (ms) | End-to-end p50 / p95 (ms) | Size (MB) |
 |---|---|---|---|---|---|
-| COCO-pretrained YOLO11n, FP32 (before fine-tuning) | 0.899 | 0.548 | 33.4 / 47.5 | 35.9 / 51.0 | 10.7 |
-| Fine-tuned, FP32 | 0.884 | 0.556 | 37.0 / 67.4 | 39.9 / 72.3 | 10.7 |
-| Fine-tuned, FP16 | 0.884 | 0.556 | 42.9 / 143.5 | 46.2 / 150.9 | 5.4 |
-| Fine-tuned, INT8 (static, QDQ) **(served)** | 0.884 | 0.550 | 22.3 / 67.8 | 25.5 / 76.3 | 3.3 |
+| COCO-pretrained YOLO11n, FP32 (before fine-tuning) | 0.899 | 0.548 | 31.0 / 31.9 | 33.3 / 34.3 | 10.7 |
+| Fine-tuned, FP32 | 0.884 | 0.556 | 31.0 / 33.0 | 33.2 / 35.4 | 10.7 |
+| Fine-tuned, FP16 | 0.884 | 0.556 | 29.8 / 30.4 | 32.0 / 32.8 | 5.4 |
+| Fine-tuned, INT8 (static, QDQ) **(served)** | 0.884 | 0.550 | 15.4 / 16.2 | 17.6 / 18.4 | 3.3 |
 
 Tracking: video file decoded with FFmpeg, ByteTrack, scored with the MOT17 protocol (CLEAR, Identity, HOTA) on MOT16-09.
 
 | Detector | MOTA | IDF1 | HOTA | ID switches | Pipeline FPS |
 |---|---|---|---|---|---|
-| COCO-pretrained YOLO11n, FP32 (before fine-tuning) | 0.502 | 0.477 | 0.386 | 59 | 25.7 |
-| Fine-tuned, INT8 (static, QDQ) | 0.495 | 0.441 | 0.367 | 72 | 44.7 |
+| COCO-pretrained YOLO11n, FP32 (before fine-tuning) | 0.502 | 0.477 | 0.386 | 59 | 25.3 |
+| Fine-tuned, INT8 (static, QDQ) | 0.495 | 0.441 | 0.367 | 72 | 44.6 |
 
 Served: `models:/person-detector@champion` (version 2, int8).
 <!-- BENCHMARK:END -->
 
 **What the numbers say**
 
-- **INT8 is the served model.** Static INT8 quantization keeps mAP50 at the FP32 level and roughly halves CPU inference time. It also lifts the full FFmpeg → detector → ByteTrack pipeline from 17 to 29 FPS (the pretrained FP32 row against the INT8 row).
+- **INT8 is the served model.** Static INT8 quantization keeps mAP50 at the FP32 level and roughly halves CPU inference time. It also lifts the full FFmpeg → detector → ByteTrack pipeline from 25 to 45 FPS (the pretrained FP32 row against the INT8 row).
+- **The CI gate caught a platform-specific accuracy loss.** The first INT8 model used UINT8 activations (U8S8). It scored mAP50 0.887 on the Mac (ARM) but 0.833 on the x86 GitHub runner, where U8S8 saturates on AVX2/AVX-512 CPUs without VNNI. Switching to INT8 activations (S8S8, ONNX Runtime's recommended default) gives 0.887 on ARM and 0.889 on x86.
 - **The first INT8 export scored mAP50 0.0.** The head's final Concat joins box coordinates (0–640) and scores (0–1) under one INT8 scale. Keeping that decoding step in float fixed it (`export.head_decode_nodes`).
 - **FP16 brings no speed-up on this CPU.** It halves the file size but runs at the FP32 speed.
 - **Fine-tuning on MOT16 is not a clear gain over the COCO-pretrained model.**
@@ -153,7 +154,7 @@ The service resolves `models:/person-detector@champion` at startup. Promoting or
 
 - **FP32:** the Ultralytics ONNX export.
 - **FP16:** converted with ONNX Runtime's float16 tool. Inputs and outputs stay FP32.
-- **INT8:** ONNX Runtime static quantization (QDQ format): per-channel INT8 weights, UINT8 activations, MinMax calibration on 200 training frames.
+- **INT8:** ONNX Runtime static quantization (QDQ format): per-channel INT8 weights and INT8 activations (S8S8), MinMax calibration on 200 training frames.
 
 All formats go through the same pre- and post-processing code (`detector.py`, numpy only), so the table compares models, not implementations.
 
