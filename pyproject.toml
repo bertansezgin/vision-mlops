@@ -50,6 +50,7 @@ packages = ["src/vision_mlops"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+src = ["src", "tests"]  # not ".": the local mlflow/ data folder would look like a first-party package
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
