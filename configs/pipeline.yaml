@@ -1,0 +1,52 @@
+# Single source of truth for the pipeline. Every script reads this file.
+data:
+  url: https://motchallenge.net/data/MOT16.zip   # CC BY-NC-SA 3.0, ~1.9 GB
+  raw_dir: data/raw                              # MOT16.zip is extracted here
+  yolo_dir: data/yolo                            # YOLO-format train/val images and labels
+  train_seqs: [MOT16-04, MOT16-05, MOT16-10, MOT16-11, MOT16-13]
+  val_seqs: [MOT16-02]
+  test_seqs: [MOT16-09]       # held out; static street camera, 1920x1080, 525 frames
+  train_stride: 3             # adjacent frames are near duplicates
+  val_stride: 5
+  gate_stride: 5              # every 5th test frame goes into the CI gate set
+  min_visibility: 0.25        # boxes less visible than this are ignored
+
+train:
+  base_model: yolo11n.pt      # COCO-pretrained, fine-tuned to one class: person
+  epochs: 20
+  imgsz: 640
+  batch: 16
+  device: mps                 # mps | cpu | 0 (cuda)
+  seed: 0
+  workers: 4
+
+mlflow:
+  tracking_uri: http://localhost:5000   # overridden by MLFLOW_TRACKING_URI
+  experiment: person-detector
+  model_name: person-detector
+  alias: champion
+
+export:
+  imgsz: 640
+  opset: 17
+  calibration_images: 200     # training frames used to calibrate INT8
+
+evaluation:
+  conf_threshold: 0.001       # low threshold for mAP
+  iou_threshold: 0.7          # NMS IoU
+  serve_conf_threshold: 0.25  # detections returned by the API
+  max_accuracy_drop: 0.01     # a compressed model may lose at most this much mAP50 to be served
+
+benchmark:
+  warmup: 20
+  threads: 4                  # ONNX Runtime intra-op threads, fixed for repeatable latency
+
+gate:
+  tolerance: 0.01             # CI fails if gate-set mAP50 < baseline - tolerance
+
+tracking:
+  lost_track_buffer: 30
+  track_activation_threshold: 0.5
+  high_conf_det_threshold: 0.5
+  minimum_consecutive_frames: 2
+  minimum_iou_threshold: 0.1
