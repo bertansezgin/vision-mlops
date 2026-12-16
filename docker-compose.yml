@@ -1,0 +1,19 @@
+# Serving stack: the detection API and Prometheus.
+# The MLflow tracking server and model registry run on the host (`make mlflow`); the API asks
+# the registry which model version the alias points to and downloads it at startup.
+services:
+  api:
+    build: .
+    environment:
+      MLFLOW_TRACKING_URI: http://host.docker.internal:5000
+      MODEL_URI: models:/person-detector@champion
+      API_KEYS: ${API_KEYS:?set API_KEYS in .env}
+      THREADS: "4"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:8000:8000"]
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes: ["./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+    depends_on: [api]
