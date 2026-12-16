@@ -15,8 +15,49 @@ All numbers below are written by `python -m vision_mlops.benchmark` (`make bench
 same run writes `results/benchmark.json`.
 
 <!-- BENCHMARK:START -->
-_Not measured yet: run `make all`._
+Held-out sequence MOT16-09 (525 frames), Apple M3, Darwin arm64, ONNX Runtime 1.32.0 CPU, 4 threads. Latency: every test frame once after warm-up; end-to-end = resize/pad + inference + NMS.
+
+| Model | mAP50 | mAP50-95 | Inference p50 / p95 (ms) | End-to-end p50 / p95 (ms) | Size (MB) |
+|---|---|---|---|---|---|
+| COCO-pretrained YOLO11n, FP32 (before fine-tuning) | 0.899 | 0.548 | 41.8 / 52.2 | 45.0 / 55.6 | 10.7 |
+| Fine-tuned, FP32 | 0.884 | 0.556 | 42.3 / 66.2 | 45.5 / 69.4 | 10.7 |
+| Fine-tuned, FP16 | 0.884 | 0.556 | 41.9 / 52.6 | 45.2 / 55.9 | 5.4 |
+| Fine-tuned, INT8 (static, QDQ) **(served)** | 0.884 | 0.550 | 23.5 / 32.0 | 26.9 / 35.7 | 3.2 |
+
+Tracking: video file decoded with FFmpeg, ByteTrack, scored with the MOT17 protocol (CLEAR, Identity, HOTA) on MOT16-09.
+
+| Detector | MOTA | IDF1 | HOTA | ID switches | Pipeline FPS |
+|---|---|---|---|---|---|
+| COCO-pretrained YOLO11n, FP32 (before fine-tuning) | 0.502 | 0.477 | 0.386 | 59 | 17.2 |
+| Fine-tuned, INT8 (static, QDQ) | 0.495 | 0.441 | 0.367 | 72 | 28.8 |
+
+Served: `models:/person-detector@champion` (version 1, int8).
 <!-- BENCHMARK:END -->
+
+**What the numbers say**
+
+- **INT8 is the served model.** Static INT8 quantization keeps mAP50 at the FP32 level and roughly halves CPU inference time. It also lifts the full FFmpeg → detector → ByteTrack pipeline from 17 to 29 FPS (the pretrained FP32 row against the INT8 row).
+- **The first INT8 export scored mAP50 0.0.** The head's final Concat joins box coordinates (0–640) and scores (0–1) under one INT8 scale. Keeping that decoding step in float fixed it (`export.head_decode_nodes`).
+- **FP16 brings no speed-up on this CPU.** It halves the file size but runs at the FP32 speed.
+- **Fine-tuning on MOT16 is not a clear gain over the COCO-pretrained model.**
+  - On the held-out sequence it gives 0.015 less mAP50 and 0.008 more mAP50-95, and slightly worse tracking.
+  - On validation the order of the two metrics is reversed.
+  - A second run with a frozen backbone and a lower learning rate did not beat it (table below).
+  - The pipeline still serves the fine-tuned model, because the selection rule decides on validation mAP50, never on the test sequence.
+
+### Model selection
+
+`python -m vision_mlops.select_model` (`make select`) scores every finished MLflow run, plus the COCO-pretrained model, on the validation sequence. It logs `val_coco.*` back to each run and hands the winner to export.
+
+<!-- SELECTION:START -->
+Validation sequence MOT16-02 (every 5th frame), ONNX FP32. Selection metric: mAP50.
+
+| Candidate | mAP50 | mAP50-95 |
+|---|---|---|
+| COCO-pretrained (no fine-tuning) | 0.655 | 0.359 |
+| yolo11n-AdamW-lr0.001-freeze10-20ep | 0.639 | 0.329 |
+| yolo11n-mot16-20ep **(selected)** | 0.668 | 0.321 |
+<!-- SELECTION:END -->
 
 ## Architecture
 
