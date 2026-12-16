@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import re
 import shutil
 from pathlib import Path
 
@@ -68,6 +69,25 @@ class FrameCalibration:
         pass
 
 
+def head_decode_nodes(model: onnx.ModelProto) -> list[str]:
+    """Nodes of the detection head that decode boxes and scores (DFL, concat, sigmoid).
+
+    They stay in float: the final Concat joins box coordinates (0-640) with class scores
+    (0-1), and one shared INT8 scale for both rounds every score to zero. Only the
+    convolution branches (cv2.*, cv3.*) of the head are quantized.
+    """
+    out = model.graph.output[0].name
+    producer = next(n for n in model.graph.node if out in n.output)
+    head = re.match(r"(/model\.\d+/)", producer.name)
+    if not head:
+        return []
+    prefix = head.group(1)
+    branch = re.compile(re.escape(prefix) + r"cv[23]\.")
+    return [
+        n.name for n in model.graph.node if n.name.startswith(prefix) and not branch.match(n.name)
+    ]
+
+
 def export_int8(fp32: Path, out: Path, images: list[Path], imgsz: int) -> Path:
     from onnxruntime.quantization import (
         CalibrationMethod,
@@ -81,6 +101,7 @@ def export_int8(fp32: Path, out: Path, images: list[Path], imgsz: int) -> Path:
     quant_pre_process(str(fp32), str(prep))
     model = onnx.load(fp32)
     input_name = model.graph.input[0].name
+    exclude = head_decode_nodes(onnx.load(prep))
     quantize_static(
         str(prep),
         str(out),
@@ -90,6 +111,7 @@ def export_int8(fp32: Path, out: Path, images: list[Path], imgsz: int) -> Path:
         activation_type=QuantType.QUInt8,
         weight_type=QuantType.QInt8,
         calibrate_method=CalibrationMethod.MinMax,
+        nodes_to_exclude=exclude,
     )
     prep.unlink()
     q = onnx.load(out)
