@@ -1613,21 +1613,6 @@ wheels = [
 ]
 
 [[package]]
-name = "onnxconverter-common"
-version = "1.16.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "onnx" },
-    { name = "packaging" },
-    { name = "protobuf" },
-]
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/4a/67/8dca1868a6e226f8d3f7d666cb6a48b79a60aad5267b16b24627cd8d9eb8/onnxconverter_common-1.16.0-py2.py3-none-any.whl", hash = "sha256:df39ee96f17fff119dff10dd245467651b60b9e8a96020eb93402239794852f7", size = 89511, upload-time = "2025-08-28T19:37:46.988Z" },
-]
-
-[[package]]
 name = "onnxruntime"
 version = "1.32.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2755,7 +2740,6 @@ train = [
     { name = "imageio-ffmpeg" },
     { name = "mlflow" },
     { name = "onnx" },
-    { name = "onnxconverter-common" },
     { name = "onnxslim" },
     { name = "pycocotools" },
     { name = "torch" },
@@ -2781,7 +2765,6 @@ requires-dist = [
     { name = "mlflow-skinny", specifier = ">=2.16" },
     { name = "numpy", specifier = ">=1.26,<3" },
     { name = "onnx", marker = "extra == 'train'", specifier = ">=1.16" },
-    { name = "onnxconverter-common", marker = "extra == 'train'", specifier = ">=1.14" },
     { name = "onnxruntime", specifier = ">=1.19" },
     { name = "onnxslim", marker = "extra == 'train'", specifier = ">=0.1.34" },
     { name = "opencv-python-headless", specifier = ">=4.9" },
