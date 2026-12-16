@@ -108,7 +108,7 @@ def export_int8(fp32: Path, out: Path, images: list[Path], imgsz: int) -> Path:
         FrameCalibration(images, imgsz, input_name),
         quant_format=QuantFormat.QDQ,
         per_channel=True,
-        activation_type=QuantType.QUInt8,
+        activation_type=QuantType.QInt8,  # S8S8: U8S8 saturates on x86 AVX2/AVX-512 without VNNI
         weight_type=QuantType.QInt8,
         calibrate_method=CalibrationMethod.MinMax,
         nodes_to_exclude=exclude,
