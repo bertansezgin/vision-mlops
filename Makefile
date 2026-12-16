@@ -2,7 +2,7 @@
 UV      := uv run --extra train
 COMPOSE := docker compose
 SERVED   = $$(python3 -c "import json;print(json.load(open('metrics/gate_baseline.json'))['model'])")
-export MLFLOW_TRACKING_URI ?= http://localhost:5000
+export MLFLOW_TRACKING_URI ?= http://localhost:5050
 
 .PHONY: all setup mlflow data train export benchmark serve smoke gate gate-assets test lint down
 
@@ -15,10 +15,10 @@ setup:
 # MLflow tracking server + model registry on the host (SQLite metadata, local artifact store)
 mlflow:
 	@mkdir -p mlflow
-	@curl -sf localhost:5000/health >/dev/null || (nohup $(UV) mlflow server --host 127.0.0.1 --port 5000 \
+	@curl -sf localhost:5050/health >/dev/null || (nohup $(UV) mlflow server --host 127.0.0.1 --port 5050 \
 		--backend-store-uri sqlite:///mlflow/mlflow.db --artifacts-destination mlflow/artifacts \
 		> mlflow/server.log 2>&1 &)
-	@for i in $$(seq 60); do curl -sf localhost:5000/health >/dev/null && exit 0; sleep 1; done; \
+	@for i in $$(seq 60); do curl -sf localhost:5050/health >/dev/null && exit 0; sleep 1; done; \
 		echo "mlflow did not start, see mlflow/server.log"; exit 1
 
 data:

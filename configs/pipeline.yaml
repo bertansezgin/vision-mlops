@@ -21,7 +21,7 @@ train:
   workers: 4
 
 mlflow:
-  tracking_uri: http://localhost:5000   # overridden by MLFLOW_TRACKING_URI
+  tracking_uri: http://localhost:5050   # overridden by MLFLOW_TRACKING_URI
   experiment: person-detector
   model_name: person-detector
   alias: champion

@@ -5,7 +5,7 @@ services:
   api:
     build: .
     environment:
-      MLFLOW_TRACKING_URI: http://host.docker.internal:5000
+      MLFLOW_TRACKING_URI: http://host.docker.internal:5050
       MODEL_URI: models:/person-detector@champion
       API_KEYS: ${API_KEYS:?set API_KEYS in .env}
       THREADS: "4"
