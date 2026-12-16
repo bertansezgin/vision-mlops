@@ -34,8 +34,10 @@ def coco_map(annotations: Path | dict, detections: list[dict]) -> dict[str, floa
         ev.params.maxDets = [1, 10, 300]  # crowded scenes: allow up to 300 boxes per frame
         ev.evaluate()
         ev.accumulate()
-        ev.summarize()
-    return {"map50": float(ev.stats[1]), "map50_95": float(ev.stats[0])}
+    # precision: [iou thresholds, recall points, classes, area ranges, max dets]
+    prec = ev.eval["precision"][:, :, 0, 0, -1]
+    ap_per_iou = [p[p > -1].mean() if (p > -1).any() else 0.0 for p in prec]
+    return {"map50": float(ap_per_iou[0]), "map50_95": float(np.mean(ap_per_iou))}
 
 
 def run_detector(detector: Detector, eval_dir: Path, conf: float) -> tuple[list[dict], dict]:
