@@ -49,32 +49,52 @@ def pct(values: np.ndarray, q: float) -> float:
     return round(float(np.percentile(values, q)) * 1000, 2)
 
 
-def measure(path: Path, eval_dir: Path, cfg: dict) -> dict:
+def accuracy(path: Path, eval_dir: Path, cfg: dict) -> dict:
+    """Low confidence threshold: mAP needs the full precision-recall curve."""
     e, b = cfg["evaluation"], cfg["benchmark"]
-    # accuracy: low confidence threshold, as mAP needs the full precision-recall curve
     det = Detector(path, e["conf_threshold"], e["iou_threshold"], threads=b["threads"])
     detections, _ = run_detector(det, eval_dir, e["conf_threshold"])
     acc = coco_map(eval_dir / "annotations.json", detections)
-    # latency: serving threshold, after warm-up, every test frame once
-    det = Detector(path, e["serve_conf_threshold"], e["iou_threshold"], threads=b["threads"])
-    first = next((eval_dir / "images").glob("*.jpg"))
-    import cv2
-
-    warm = cv2.imread(str(first))
-    for _ in range(b["warmup"]):
-        det(warm)
-    _, t = run_detector(det, eval_dir, e["serve_conf_threshold"])
-    total = t["preprocess"] + t["inference"] + t["postprocess"]
     return {
         "map50": round(acc["map50"], 4),
         "map50_95": round(acc["map50_95"], 4),
-        "inference_p50_ms": pct(t["inference"], 50),
-        "inference_p95_ms": pct(t["inference"], 95),
-        "end_to_end_p50_ms": pct(total, 50),
-        "end_to_end_p95_ms": pct(total, 95),
         "size_mb": round(path.stat().st_size / 1e6, 2),
-        "frames": int(len(total)),
     }
+
+
+def latency(paths: dict[str, Path], eval_dir: Path, cfg: dict) -> dict[str, dict]:
+    """Serving threshold. Models are measured in turn over several rounds and the timings
+    pooled, so background load or CPU clock changes hit every model alike instead of
+    whichever model happens to run first."""
+    import cv2
+
+    e, b = cfg["evaluation"], cfg["benchmark"]
+    dets = {
+        k: Detector(p, e["serve_conf_threshold"], e["iou_threshold"], threads=b["threads"])
+        for k, p in paths.items()
+    }
+    warm = cv2.imread(str(next((eval_dir / "images").glob("*.jpg"))))
+    timings: dict[str, dict[str, list[np.ndarray]]] = {k: {} for k in paths}
+    for _ in range(b["rounds"]):
+        for k, det in dets.items():
+            for _ in range(b["warmup"]):
+                det(warm)
+            _, t = run_detector(det, eval_dir, e["serve_conf_threshold"])
+            for stage, values in t.items():
+                timings[k].setdefault(stage, []).append(values)
+    out = {}
+    for k, t in timings.items():
+        inference = np.concatenate(t["inference"])
+        total = inference + np.concatenate(t["preprocess"]) + np.concatenate(t["postprocess"])
+        out[k] = {
+            "inference_p50_ms": pct(inference, 50),
+            "inference_p95_ms": pct(inference, 95),
+            "end_to_end_p50_ms": pct(total, 50),
+            "end_to_end_p95_ms": pct(total, 95),
+            "frames": int(len(total) // b["rounds"]),
+            "rounds": b["rounds"],
+        }
+    return out
 
 
 def choose(results: dict, max_drop: float) -> str:
@@ -136,20 +156,31 @@ def register(cfg: dict, served: str, path: Path, results: dict, tracking: dict) 
     m = cfg["mlflow"]
     with mlflow.start_run(run_id=run_id):
         for variant, r in results.items():
-            mlflow.log_metrics({f"test.{variant}.{k}": v for k, v in r.items() if k != "frames"})
+            mlflow.log_metrics(
+                {f"test.{variant}.{k}": v for k, v in r.items() if k not in ("frames", "rounds")}
+            )
         for variant, r in tracking.items():
             mlflow.log_metrics({f"tracking.{variant}.{k}": v for k, v in r.items()})
         for variant in ("fp32", "fp16", "int8"):
             mlflow.log_artifact(str(path.parent / f"{variant}.onnx"), "onnx")
         mlflow.log_artifact(str(resolve("results/benchmark.json")), "results")
-        info = mlflow.onnx.log_model(
-            onnx.load(path), name=f"onnx-{served}", registered_model_name=m["model_name"]
-        )
-    client = mlflow.MlflowClient()
-    version = str(info.registered_model_version)
+        client = mlflow.MlflowClient()
+        digest = sha256(path)
+        existing = [
+            v
+            for v in client.search_model_versions(f"name='{m['model_name']}'")
+            if v.tags.get("sha256") == digest
+        ]
+        if existing:  # same file measured again: no new registry version
+            version = str(existing[0].version)
+        else:
+            info = mlflow.onnx.log_model(
+                onnx.load(path), name=f"onnx-{served}", registered_model_name=m["model_name"]
+            )
+            version = str(info.registered_model_version)
     client.set_model_version_tag(m["model_name"], version, "precision", served)
     client.set_model_version_tag(m["model_name"], version, "map50", str(results[served]["map50"]))
-    client.set_model_version_tag(m["model_name"], version, "sha256", sha256(path))
+    client.set_model_version_tag(m["model_name"], version, "sha256", digest)
     client.set_registered_model_alias(m["model_name"], m["alias"], version)
     return {
         "model_name": m["model_name"],
@@ -164,7 +195,8 @@ def markdown(report: dict) -> str:
     lines = [
         f"Held-out sequence {report['test_sequence']} ({r['fp32']['frames']} frames), "
         f"{report['hardware']}, ONNX Runtime {report['onnxruntime']} CPU, "
-        f"{report['threads']} threads. Latency: every test frame once after warm-up; "
+        f"{report['threads']} threads. Latency: every test frame in each of "
+        f"{r['fp32']['rounds']} rounds, models measured in turn after warm-up, timings pooled; "
         "end-to-end = resize/pad + inference + NMS.",
         "",
         "| Model | mAP50 | mAP50-95 | Inference p50 / p95 (ms) "
@@ -221,11 +253,15 @@ def main() -> None:
     models = resolve("artifacts/models")
     test_dir, gate_dir = resolve("data/test"), resolve("data/gate")
 
+    paths = {v: models / f"{v}.onnx" for v in VARIANTS}
     detection = {}
-    for variant in VARIANTS:
-        print(f"measuring {variant} ...", flush=True)
-        detection[variant] = measure(models / f"{variant}.onnx", test_dir, cfg)
-        print(json.dumps(detection[variant]), flush=True)
+    for variant, path in paths.items():
+        print(f"accuracy {variant} ...", flush=True)
+        detection[variant] = accuracy(path, test_dir, cfg)
+    print(f"latency, {cfg['benchmark']['rounds']} interleaved rounds ...", flush=True)
+    for variant, lat in latency(paths, test_dir, cfg).items():
+        detection[variant].update(lat)
+        print(variant, json.dumps(detection[variant]), flush=True)
     served = choose(detection, cfg["evaluation"]["max_accuracy_drop"])
 
     tracking = {}

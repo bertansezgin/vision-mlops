@@ -42,6 +42,7 @@ evaluation:
 
 benchmark:
   warmup: 20
+  rounds: 3                   # models measured in turn, timings pooled across rounds
   threads: 4                  # ONNX Runtime intra-op threads, fixed for repeatable latency
 
 gate:
